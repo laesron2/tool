@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title></title>
+
+<style>
+
+body{
+    margin:0;
+    font-family:Arial, sans-serif;
+    background:#f4f6f8;
+}
+
+.page-header{
+    text-align:center;
+    padding:20px;
+    font-size:22px;
+    font-weight:bold;
+}
+
+.wrapper{
+    display:flex;
+    justify-content:center;
+    padding:20px;
+}
+
+.app{
+    width:1100px;
+    background:white;
+    display:flex;
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow:0 10px 25px rgba(0,0,0,0.1);
+}
+
+.left{
+    width:340px;
+    padding:20px;
+    border-right:1px solid #eee;
+    display:flex;
+    flex-direction:column;
+}
+
+.right{
+    flex:1;
+    padding:20px;
+    background:#fafafa;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+}
+
+h3{
+    font-size:13px;
+    color:#666;
+    margin-top:20px;
+    margin-bottom:10px;
+    text-transform:uppercase;
+}
+
+label{
+    font-size:12px;
+    margin-top:10px;
+    margin-bottom:4px;
+    display:block;
+}
+
+input, select{
+    width:100%;
+    padding:10px;
+    text-align:center;
+    border:1px solid #ddd;
+    border-radius:6px;
+    box-sizing:border-box;
+}
+
+button{
+    margin-top:20px;
+    padding:10px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+#resetBtn{
+    background:#d9534f;
+    color:white;
+}
+
+/* KPI */
+.results{
+    width:600px;
+    background:white;
+    padding:15px;
+    margin-bottom:15px;
+    border-radius:8px;
+}
+
+.results-grid{
+    display:flex;
+    justify-content:space-between;
+    text-align:center;
+}
+
+.result-box{ flex:1; }
+
+.result-title{
+    font-size:12px;
+    color:#666;
+}
+
+.result-value{
+    font-size:16px;
+    font-weight:bold;
+}
+
+/* Sheet */
+.sheet{
+    width:600px;
+    height:350px;
+    background:white;
+    border:2px solid #333;
+    position:relative;
+    overflow:hidden;
+}
+
+.sheet::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:
+        linear-gradient(#eee 1px, transparent 1px),
+        linear-gradient(90deg, #eee 1px, transparent 1px);
+    background-size:40px 40px;
+    opacity:0.5;
+}
+
+.piece{
+    position:absolute;
+    background:rgba(0,120,255,0.25);
+    border:1px solid rgba(0,120,255,0.8);
+    box-sizing:border-box;
+}
+
+.sheet-label{
+    position:absolute;
+    top:5px;
+    left:5px;
+    font-size:11px;
+    color:#666;
+}
+
+/* Image */
+.preview-img{
+    width:600px;
+    margin-top:15px;
+    border-radius:8px;
+    border:1px solid #ddd;
+    cursor:pointer;
+}
+
+.img-modal{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.85);
+    display:none;
+    justify-content:center;
+    align-items:center;
+    z-index:9999;
+}
+
+.img-modal img{
+    max-width:90%;
+    max-height:90%;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="wrapper">
+<div class="app">
+
+<!-- LEFT -->
+<div class="left">
+
+    <h3>Material Setup</h3>
+
+    <label>Sheet Width (mm)</label>
+    <input id="sheetW" type="number">
+
+    <label>Sheet Height (mm)</label>
+    <input id="sheetH" type="number">
+
+    <h3>Lock Dimensions</h3>
+
+    <label>Lock Width (mm)</label>
+    <input id="lockW" type="number">
+
+    <label>Lock Height (mm)</label>
+    <input id="lockH" type="number">
+
+    <h3>Pricing</h3>
+
+    <label>Sheet sell price (£)</label>
+    <input id="cost" type="number">
+
+    <label>Processing fee</label>
+    <select id="fee">
+        <option value="0">None</option>
+        <option value="0.05">5%</option>
+        <option value="0.10">10%</option>
+        <option value="0.15">15%</option>
+        <option value="0.20">20%</option>
+        <option value="0.25">25%</option>
+    </select>
+
+    <button id="resetBtn">Reset</button>
+
+</div>
+
+<!-- RIGHT -->
+<div class="right">
+
+<div class="results">
+    <div class="results-grid">
+        <div class="result-box">
+            <div class="result-title">Items per sheet</div>
+            <div class="result-value" id="resItems">0</div>
+        </div>
+
+        <div class="result-box">
+            <div class="result-title">Cost per item</div>
+            <div class="result-value" id="resCost">£0.00</div>
+        </div>
+
+        <div class="result-box">
+            <div class="result-title">Final price</div>
+            <div class="result-value" id="resFinal">£0.00</div>
+        </div>
+    </div>
+</div>
+
+<div id="sheet" class="sheet"></div>
+
+<img id="previewImage" src="preview.jpg" class="preview-img">
+
+<div id="imgModal" class="img-modal">
+    <img src="preview.jpg">
+</div>
+
+</div>
+</div>
+</div>
+
+<script>
+
+const CLEARANCE = 5;
+
+function calculate(){
+
+    const sheetW = parseFloat(document.getElementById("sheetW").value);
+    const sheetH = parseFloat(document.getElementById("sheetH").value);
+    const lockW = parseFloat(document.getElementById("lockW").value);
+    const lockH = parseFloat(document.getElementById("lockH").value);
+    const cost = parseFloat(document.getElementById("cost").value);
+    const fee = parseFloat(document.getElementById("fee").value);
+
+    const sheetBox = document.getElementById("sheet");
+
+    // always draw sheet if possible
+    if(isNaN(sheetW) || isNaN(sheetH)) return;
+
+    const itemW = (lockW || 0) + (CLEARANCE * 2);
+    const itemH = (lockH || 0) + (CLEARANCE * 2);
+
+    const cols = Math.floor(sheetW / itemW);
+    const rows = Math.floor(sheetH / itemH);
+
+    const perSheet = cols * rows;
+
+    drawSheet(cols, rows, sheetW, sheetH, itemW, itemH);
+
+    let cpi = 0;
+    let fp = 0;
+
+    if(!isNaN(cost) && perSheet > 0){
+        cpi = cost / perSheet;
+        fp = cpi * (1 + (fee || 0));
+    }
+
+    document.getElementById("resItems").innerText = perSheet;
+    document.getElementById("resCost").innerText = "£" + cpi.toFixed(2);
+    document.getElementById("resFinal").innerText = "£" + fp.toFixed(2);
+}
+
+function drawSheet(cols, rows, sheetW, sheetH, itemW, itemH){
+
+    const sheetBox = document.getElementById("sheet");
+    sheetBox.innerHTML = "";
+
+    const displayWidth = 600;
+    const scale = displayWidth / sheetW;
+
+    sheetBox.style.width = displayWidth + "px";
+    sheetBox.style.height = (sheetH * scale) + "px";
+
+    const w = itemW * scale;
+    const h = itemH * scale;
+
+    for(let r=0;r<rows;r++){
+        for(let c=0;c<cols;c++){
+            const d = document.createElement("div");
+            d.className = "piece";
+            d.style.width = w + "px";
+            d.style.height = h + "px";
+            d.style.left = (c*w)+"px";
+            d.style.top = (r*h)+"px";
+            sheetBox.appendChild(d);
+        }
+    }
+
+    const label = document.createElement("div");
+    label.className = "sheet-label";
+    label.innerText = "Sheet Layout Preview";
+    sheetBox.appendChild(label);
+}
+
+/* SAFE SHAREPOINT BIND */
+function bind(){
+    document.querySelectorAll("input,select").forEach(el=>{
+        el.oninput = calculate;
+        el.onchange = calculate;
+    });
+}
+
+bind();
+window.addEventListener("load", bind);
+setTimeout(bind, 1000);
+setTimeout(bind, 3000);
+
+/* RESET */
+document.getElementById("resetBtn").onclick = ()=>{
+    document.querySelectorAll("input").forEach(i=>i.value="");
+    document.getElementById("fee").value="0";
+
+    document.getElementById("resItems").innerText="0";
+    document.getElementById("resCost").innerText="£0.00";
+    document.getElementById("resFinal").innerText="£0.00";
+
+    document.getElementById("sheet").innerHTML="";
+};
+
+/* IMAGE ZOOM */
+document.getElementById("previewImage").onclick = ()=>{
+    document.getElementById("imgModal").style.display="flex";
+};
+
+document.getElementById("imgModal").onclick = ()=>{
+    document.getElementById("imgModal").style.display="none";
+};
+
+window.addEventListener("load", ()=>setTimeout(calculate,300));
+
+</script>
+
+</body>
+</html>
