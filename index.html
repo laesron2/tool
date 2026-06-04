@@ -104,7 +104,9 @@ button{
     text-align:center;
 }
 
-.result-box{ flex:1; }
+.result-box{
+    flex:1;
+}
 
 .result-title{
     font-size:12px;
@@ -152,7 +154,6 @@ button{
     color:#666;
 }
 
-/* Image */
 .preview-img{
     width:600px;
     margin-top:15px;
@@ -184,7 +185,6 @@ button{
 <div class="wrapper">
 <div class="app">
 
-<!-- LEFT -->
 <div class="left">
 
     <h3>Material Setup</h3>
@@ -222,7 +222,6 @@ button{
 
 </div>
 
-<!-- RIGHT -->
 <div class="right">
 
 <div class="results">
@@ -258,7 +257,8 @@ button{
 
 <script>
 
-const CLEARANCE = 5;
+const MAX_PREVIEW_PIECES = 2000;
+let calcTimer;
 
 function calculate(){
 
@@ -269,20 +269,21 @@ function calculate(){
     const cost = parseFloat(document.getElementById("cost").value);
     const fee = parseFloat(document.getElementById("fee").value);
 
-    const sheetBox = document.getElementById("sheet");
+    if(
+        !sheetW ||
+        !sheetH ||
+        !lockW ||
+        !lockH
+    ){
+        return;
+    }
 
-    // always draw sheet if possible
-    if(isNaN(sheetW) || isNaN(sheetH)) return;
-
-    const itemW = (lockW || 0) + (CLEARANCE * 2);
-    const itemH = (lockH || 0) + (CLEARANCE * 2);
-
-    const cols = Math.floor(sheetW / itemW);
-    const rows = Math.floor(sheetH / itemH);
+    const cols = Math.floor(sheetW / lockW);
+    const rows = Math.floor(sheetH / lockH);
 
     const perSheet = cols * rows;
 
-    drawSheet(cols, rows, sheetW, sheetH, itemW, itemH);
+    drawSheet(cols, rows, sheetW, sheetH, lockW, lockH);
 
     let cpi = 0;
     let fp = 0;
@@ -308,62 +309,85 @@ function drawSheet(cols, rows, sheetW, sheetH, itemW, itemH){
     sheetBox.style.width = displayWidth + "px";
     sheetBox.style.height = (sheetH * scale) + "px";
 
+    const label = document.createElement("div");
+    label.className = "sheet-label";
+    label.innerText = "Sheet Layout Preview";
+    sheetBox.appendChild(label);
+
+    const totalPieces = cols * rows;
+
+    if(totalPieces > MAX_PREVIEW_PIECES){
+        return;
+    }
+
+    const frag = document.createDocumentFragment();
+
     const w = itemW * scale;
     const h = itemH * scale;
 
     for(let r=0;r<rows;r++){
         for(let c=0;c<cols;c++){
+
             const d = document.createElement("div");
+
             d.className = "piece";
             d.style.width = w + "px";
             d.style.height = h + "px";
-            d.style.left = (c*w)+"px";
-            d.style.top = (r*h)+"px";
-            sheetBox.appendChild(d);
+            d.style.left = (c * w) + "px";
+            d.style.top = (r * h) + "px";
+
+            frag.appendChild(d);
         }
     }
 
-    const label = document.createElement("div");
-    label.className = "sheet-label";
-    label.innerText = "Sheet Layout Preview";
-    sheetBox.appendChild(label);
+    sheetBox.appendChild(frag);
 }
 
-/* SAFE SHAREPOINT BIND */
 function bind(){
+
     document.querySelectorAll("input,select").forEach(el=>{
-        el.oninput = calculate;
+
+        el.oninput = ()=>{
+
+            clearTimeout(calcTimer);
+
+            calcTimer = setTimeout(()=>{
+                calculate();
+            },150);
+        };
+
         el.onchange = calculate;
     });
 }
 
 bind();
-window.addEventListener("load", bind);
-setTimeout(bind, 1000);
-setTimeout(bind, 3000);
 
-/* RESET */
 document.getElementById("resetBtn").onclick = ()=>{
-    document.querySelectorAll("input").forEach(i=>i.value="");
-    document.getElementById("fee").value="0";
 
-    document.getElementById("resItems").innerText="0";
-    document.getElementById("resCost").innerText="£0.00";
-    document.getElementById("resFinal").innerText="£0.00";
+    document.querySelectorAll("input").forEach(i=>{
+        i.value = "";
+    });
 
-    document.getElementById("sheet").innerHTML="";
+    document.getElementById("fee").value = "0";
+
+    document.getElementById("resItems").innerText = "0";
+    document.getElementById("resCost").innerText = "£0.00";
+    document.getElementById("resFinal").innerText = "£0.00";
+
+    document.getElementById("sheet").innerHTML = "";
 };
 
-/* IMAGE ZOOM */
 document.getElementById("previewImage").onclick = ()=>{
-    document.getElementById("imgModal").style.display="flex";
+    document.getElementById("imgModal").style.display = "flex";
 };
 
 document.getElementById("imgModal").onclick = ()=>{
-    document.getElementById("imgModal").style.display="none";
+    document.getElementById("imgModal").style.display = "none";
 };
 
-window.addEventListener("load", ()=>setTimeout(calculate,300));
+window.addEventListener("load", ()=>{
+    setTimeout(calculate,300);
+});
 
 </script>
 
